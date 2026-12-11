@@ -1,0 +1,6 @@
+{
+  "name": "تواصل - Wasil",
+  "description": "منصة تواصل فورية مثل واتساب مع حسابات آمنة، بانرات وبايو مخصص، إضافة أصدقاء باليوزر، مجموعات، مجتمعات، وحالات يومية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

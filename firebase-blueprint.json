@@ -1,0 +1,256 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public social profile for a user including banner and bio (PII excluded).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 220 },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "bannerUrl": { "type": "string", "minLength": 0, "maxLength": 300000 },
+        "bannerColor": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "statusText": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "isOnline": { "type": "boolean" },
+        "lastSeen": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "username", "bio", "avatarUrl", "bannerUrl", "bannerColor", "statusText", "isOnline", "lastSeen", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for user email.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "UsernameRecord": {
+      "title": "UsernameRecord",
+      "description": "Unique username lookup index mapping @username to public user preview.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "bannerUrl": { "type": "string", "minLength": 0, "maxLength": 300000 },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 220 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "avatarUrl", "bannerUrl", "bio", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Direct 1-on-1 chat or Group chat metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["direct", "group"] },
+        "name": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "bannerUrl": { "type": "string", "minLength": 0, "maxLength": 300000 },
+        "communityId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "participantIds": { "type": "array" },
+        "memberCount": { "type": "number" },
+        "lastMessageText": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "lastMessageSenderName": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "name", "description", "avatarUrl", "bannerUrl", "communityId", "createdBy", "participantIds", "memberCount", "lastMessageText", "lastMessageSenderName", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "ChatMember": {
+      "title": "ChatMember",
+      "description": "Membership & role record within a chat or group.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["admin", "member"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]+$" },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "chatId", "role", "displayName", "username", "avatarUrl", "joinedAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message inside a direct chat or group chat.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "senderUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "senderAvatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "type": { "type": "string", "enum": ["text", "image", "status_reply"] },
+        "text": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "mediaUrl": { "type": "string", "minLength": 0, "maxLength": 300000 },
+        "replyToId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "replyToText": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "replyToSenderName": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "chatId", "senderId", "senderName", "senderUsername", "senderAvatarUrl", "type", "text", "mediaUrl", "replyToId", "replyToText", "replyToSenderName", "createdAt", "updatedAt"]
+    },
+    "MessageReaction": {
+      "title": "MessageReaction",
+      "description": "User emoji reaction on a chat message.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "emoji": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "emoji", "updatedAt"]
+    },
+    "Community": {
+      "title": "Community",
+      "description": "WhatsApp-style Community grouping multiple related group chats and announcements.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "bannerUrl": { "type": "string", "minLength": 0, "maxLength": 300000 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "isPublic": { "type": "boolean" },
+        "memberCount": { "type": "number" },
+        "linkedChatIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "description", "avatarUrl", "bannerUrl", "ownerId", "isPublic", "memberCount", "linkedChatIds", "createdAt", "updatedAt"]
+    },
+    "CommunityMember": {
+      "title": "CommunityMember",
+      "description": "Member of a community.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "communityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["owner", "admin", "member"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "communityId", "role", "displayName", "username", "avatarUrl", "joinedAt"]
+    },
+    "CommunityAnnouncement": {
+      "title": "CommunityAnnouncement",
+      "description": "Broadcast announcement posted by community owner or admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "communityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "communityId", "authorId", "authorName", "title", "body", "createdAt"]
+    },
+    "StatusStory": {
+      "title": "StatusStory",
+      "description": "24-hour status story (text or image).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "authorAvatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "type": { "type": "string", "enum": ["text", "image"] },
+        "text": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "mediaUrl": { "type": "string", "minLength": 0, "maxLength": 300000 },
+        "bgColor": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "visibility": { "type": "string", "enum": ["public", "contacts"] },
+        "viewCount": { "type": "number" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorId", "authorName", "authorUsername", "authorAvatarUrl", "type", "text", "mediaUrl", "bgColor", "visibility", "viewCount", "expiresAt", "createdAt"]
+    },
+    "StatusView": {
+      "title": "StatusView",
+      "description": "Record of a user viewing a status story.",
+      "type": "object",
+      "properties": {
+        "viewerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "viewerName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "viewerUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "viewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["viewerId", "viewerName", "viewerUsername", "viewedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public user profiles containing displayName, username, bio, avatar, and banner."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strict owner-only private PII document (email)."
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameRecord" },
+      "description": "Unique @username lookup directory for adding friends."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Direct chats and group chats."
+    },
+    "/chats/{chatId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/ChatMember" },
+      "description": "Subcollection storing chat membership and admin/member roles."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside a chat room."
+    },
+    "/chats/{chatId}/messages/{messageId}/reactions/{userId}": {
+      "schema": { "$ref": "#/entities/MessageReaction" },
+      "description": "Emoji reactions on a message."
+    },
+    "/communities/{communityId}": {
+      "schema": { "$ref": "#/entities/Community" },
+      "description": "Communities grouping multiple group chats and announcements."
+    },
+    "/communities/{communityId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/CommunityMember" },
+      "description": "Members belonging to a community."
+    },
+    "/communities/{communityId}/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/CommunityAnnouncement" },
+      "description": "Announcements published inside a community."
+    },
+    "/statuses/{statusId}": {
+      "schema": { "$ref": "#/entities/StatusStory" },
+      "description": "24-hour user status stories."
+    },
+    "/statuses/{statusId}/views/{viewerId}": {
+      "schema": { "$ref": "#/entities/StatusView" },
+      "description": "View receipts on a status story."
+    }
+  }
+}
