@@ -39,6 +39,8 @@ test('every collection in firebase-blueprint.json has a matching rules block', (
   assert.match(rulesContent, /match \/announcements\/\{announcementId\}/);
   assert.match(rulesContent, /match \/statuses\/\{statusId\}/);
   assert.match(rulesContent, /match \/views\/\{viewerId\}/);
+  assert.match(rulesContent, /match \/calls\/\{callId\}/);
+  assert.match(rulesContent, /match \/candidates\/\{candidateId\}/);
 });
 
 test('Dirty Dozen: PII isolation and no blanket list reads', () => {
@@ -52,11 +54,11 @@ test('Dirty Dozen: PII isolation and no blanket list reads', () => {
 });
 
 test('Dirty Dozen: validation helpers enforce strict keys, temporal integrity, and size limits', () => {
-  assert.match(rulesContent, /data\.keys\(\)\.hasAll\(/);
-  assert.match(rulesContent, /data\.keys\(\)\.hasOnly\(/);
-  assert.match(rulesContent, /incoming\(\)\.createdAt == request\.time/);
-  assert.match(rulesContent, /incoming\(\)\.updatedAt == request\.time/);
-  assert.match(rulesContent, /incoming\(\)\.diff\(existing\(\)\)\.affectedKeys\(\)\.hasOnly\(/);
+  assert.match(rulesContent, /keys\(\)\.hasAll\(/);
+  assert.match(rulesContent, /keys\(\)\.hasOnly\(/);
+  assert.match(rulesContent, /createdAt == request\.time/);
+  assert.match(rulesContent, /updatedAt == request\.time/);
+  assert.match(rulesContent, /diff\(resource\.data\)\.affectedKeys\(\)\.hasOnly\(/);
 });
 
 test('Client validation mirrors blueprint limits for Dirty Dozen payload rejection', () => {

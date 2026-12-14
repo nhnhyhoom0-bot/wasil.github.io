@@ -1,13 +1,16 @@
 import {
   createUserWithEmailAndPassword,
   deleteUser,
+  getAdditionalUserInfo,
   GoogleAuthProvider,
+  OAuthProvider,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   updateProfile,
+  type UserCredential,
 } from 'firebase/auth';
 import {
   arrayRemove,
@@ -41,11 +44,13 @@ import type {
 } from '../types/models';
 import {
   buildDirectChatId,
+  deriveOAuthUsernameBase,
   mapFirebaseAuthError,
   normalizeUsername,
   validateCommunityInput,
   validateGroupInput,
   validateLoginInput,
+  validateOAuthProviderId,
   validatePasswordResetEmail,
   validateProfileUpdate,
   validateSignupInput,
@@ -171,17 +176,39 @@ export async function requestPasswordReset(email: string): Promise<string> {
   }
 }
 
-export async function signInWithGoogle(): Promise<void> {
-  const provider = new GoogleAuthProvider();
-  let cred;
-  try {
-    cred = await signInWithPopup(auth, provider);
-  } catch (error) {
-    throw new Error(mapFirebaseAuthError(error));
-  }
+const DISCORD_PROVIDER_STORAGE_KEY = 'wasil_discord_provider_id';
+export const DEFAULT_DISCORD_PROVIDER_ID =
+  import.meta.env.VITE_FIREBASE_DISCORD_PROVIDER_ID?.trim() || 'oidc.discord';
 
+export function getDiscordProviderId(): string {
+  try {
+    const saved = localStorage.getItem(DISCORD_PROVIDER_STORAGE_KEY)?.trim();
+    if (saved && validateOAuthProviderId(saved).valid) return saved;
+  } catch {
+    // Ignore storage access errors
+  }
+  return DEFAULT_DISCORD_PROVIDER_ID;
+}
+
+export function setDiscordProviderId(providerId: string): string {
+  const check = validateOAuthProviderId(providerId);
+  if (!check.valid) {
+    throw new Error(check.error || 'معرف مزود Discord غير صالح');
+  }
+  try {
+    localStorage.setItem(DISCORD_PROVIDER_STORAGE_KEY, check.normalized);
+  } catch {
+    // Ignore storage access errors
+  }
+  return check.normalized;
+}
+
+async function syncOAuthUserProfile(cred: UserCredential, fallbackDomain: string): Promise<void> {
   const user = cred.user;
   const userRef = doc(db, 'users', user.uid);
+  const additional = getAdditionalUserInfo(cred);
+  const profileClaims = (additional?.profile || {}) as Record<string, unknown>;
+
   try {
     const snap = await getDoc(userRef);
     if (snap.exists()) {
@@ -193,19 +220,42 @@ export async function signInWithGoogle(): Promise<void> {
       return;
     }
 
-    const emailBase = (user.email?.split('@')[0] || 'user')
-      .toLowerCase()
-      .replace(/[^a-z0-9_]/g, '_')
-      .slice(0, 14);
-    const baseClean = emailBase.length >= 3 ? emailBase : `user_${emailBase}`;
+    const preferredHandle =
+      typeof profileClaims.preferred_username === 'string'
+        ? profileClaims.preferred_username
+        : typeof profileClaims.username === 'string'
+          ? profileClaims.username
+          : additional?.username || null;
+
+    const claimName =
+      typeof profileClaims.global_name === 'string'
+        ? profileClaims.global_name
+        : typeof profileClaims.name === 'string'
+          ? profileClaims.name
+          : null;
+
+    const claimPicture =
+      typeof profileClaims.picture === 'string' ? profileClaims.picture : null;
+
+    const baseClean = deriveOAuthUsernameBase({
+      preferredHandle,
+      email: user.email,
+      displayName: user.displayName || claimName,
+      uid: user.uid,
+    });
+
     let candidate = baseClean;
-    const candidateSnap = await getDoc(doc(db, 'usernames', candidate));
-    if (candidateSnap.exists()) {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const candidateSnap = await getDoc(doc(db, 'usernames', candidate));
+      if (!candidateSnap.exists()) break;
       candidate = `${baseClean.slice(0, 16)}_${Math.floor(1000 + Math.random() * 9000)}`;
     }
 
-    const cleanName = (user.displayName || candidate).slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX);
-    const avatarUrl = (user.photoURL || '').slice(0, VALIDATION_LIMITS.AVATAR_URL_MAX);
+    const cleanName = (user.displayName?.trim() || claimName?.trim() || candidate).slice(
+      0,
+      VALIDATION_LIMITS.DISPLAY_NAME_MAX
+    );
+    const avatarUrl = (user.photoURL || claimPicture || '').slice(0, VALIDATION_LIMITS.AVATAR_URL_MAX);
     const defaultBanner = PRESET_BANNERS[0].url;
 
     const batch = writeBatch(db);
@@ -225,7 +275,7 @@ export async function signInWithGoogle(): Promise<void> {
     });
     batch.set(doc(db, 'users', user.uid, 'private', 'info'), {
       uid: user.uid,
-      email: (user.email || `${candidate}@google.local`).slice(0, VALIDATION_LIMITS.EMAIL_MAX),
+      email: (user.email || `${candidate}@${fallbackDomain}`).slice(0, VALIDATION_LIMITS.EMAIL_MAX),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -243,6 +293,35 @@ export async function signInWithGoogle(): Promise<void> {
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
   }
+}
+
+export async function signInWithGoogle(): Promise<void> {
+  const provider = new GoogleAuthProvider();
+  let cred: UserCredential;
+  try {
+    cred = await signInWithPopup(auth, provider);
+  } catch (error) {
+    throw new Error(mapFirebaseAuthError(error, 'google'));
+  }
+  await syncOAuthUserProfile(cred, 'google.local');
+}
+
+export async function signInWithDiscord(customProviderId?: string): Promise<void> {
+  const providerId = customProviderId
+    ? setDiscordProviderId(customProviderId)
+    : getDiscordProviderId();
+  const provider = new OAuthProvider(providerId);
+  provider.addScope('identify');
+  provider.addScope('email');
+
+  let cred: UserCredential;
+  try {
+    auth.languageCode = 'ar';
+    cred = await signInWithPopup(auth, provider);
+  } catch (error) {
+    throw new Error(mapFirebaseAuthError(error, 'discord'));
+  }
+  await syncOAuthUserProfile(cred, 'discord.local');
 }
 
 export async function logoutUser(uid?: string): Promise<void> {
@@ -413,19 +492,36 @@ export async function sendChatMessage(params: {
   sender: UserProfile;
   text: string;
   mediaUrl?: string;
-  type?: 'text' | 'image' | 'status_reply';
+  type?: 'text' | 'image' | 'audio' | 'status_reply';
   replyTo?: { id: string; text: string; senderName: string } | null;
 }): Promise<void> {
   const cleanText = params.text.trim().slice(0, VALIDATION_LIMITS.MESSAGE_TEXT_MAX);
-  const mediaUrl = (params.mediaUrl || '').slice(0, VALIDATION_LIMITS.BANNER_URL_MAX);
+  const rawMedia = params.mediaUrl || '';
+  const msgType = params.type || (rawMedia ? 'image' : 'text');
+  const maxMedia =
+    msgType === 'audio' ? VALIDATION_LIMITS.MEDIA_URL_MAX : VALIDATION_LIMITS.BANNER_URL_MAX;
+  if (rawMedia.length > maxMedia) {
+    throw new Error(
+      msgType === 'audio'
+        ? 'حجم الرسالة الصوتية طويل جداً، يرجى تقصير مدة التسجيل'
+        : 'حجم الصورة المرفقة كبير جداً'
+    );
+  }
+  const mediaUrl = rawMedia.slice(0, maxMedia);
 
   if (!cleanText && !mediaUrl) {
-    throw new Error('يرجى كتابة رسالة أو إرفاق صورة');
+    throw new Error('يرجى كتابة رسالة أو إرفاق ملف');
   }
 
   const msgRef = doc(collection(db, 'chats', params.chatId, 'messages'));
-  const msgType = params.type || (mediaUrl ? 'image' : 'text');
-  const previewText = cleanText ? cleanText.slice(0, 300) : 'صورة مرفقة';
+  const previewText =
+    msgType === 'audio'
+      ? cleanText
+        ? `رسالة صوتية (${cleanText})`
+        : 'رسالة صوتية'
+      : cleanText
+        ? cleanText.slice(0, 300)
+        : 'صورة مرفقة';
 
   try {
     const batch = writeBatch(db);

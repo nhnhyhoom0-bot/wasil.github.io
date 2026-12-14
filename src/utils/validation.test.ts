@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildDirectChatId,
+  deriveOAuthUsernameBase,
   mapFirebaseAuthError,
   normalizeUsername,
   validateCommunityInput,
   validateGroupInput,
   validateLoginInput,
+  validateOAuthProviderId,
   validatePasswordResetEmail,
   validateProfileUpdate,
   validateSignupInput,
@@ -116,4 +118,27 @@ test('buildDirectChatId is symmetric regardless of argument order', () => {
 test('mapFirebaseAuthError surfaces clear Arabic error for duplicate email', () => {
   const msg = mapFirebaseAuthError({ code: 'auth/email-already-in-use' });
   assert.ok(msg.includes('مستخدم بالفعل'));
+});
+
+test('mapFirebaseAuthError maps Discord OAuth errors cleanly', () => {
+  const notAllowed = mapFirebaseAuthError({ code: 'auth/operation-not-allowed' }, 'discord');
+  assert.ok(notAllowed.includes('oidc.discord'));
+  const conflict = mapFirebaseAuthError({ code: 'auth/account-exists-with-different-credential' }, 'discord');
+  assert.ok(conflict.includes('مسبقاً'));
+  const domain = mapFirebaseAuthError({ code: 'auth/unauthorized-domain' }, 'discord');
+  assert.ok(domain.includes('Authorized domains'));
+});
+
+test('deriveOAuthUsernameBase and validateOAuthProviderId handle Discord handles and Arabic names', () => {
+  assert.equal(
+    deriveOAuthUsernameBase({ preferredHandle: 'Salah.Dev#0', email: 'salah@example.com', uid: 'Abc12345' }),
+    'salah_dev_0'
+  );
+  assert.equal(
+    deriveOAuthUsernameBase({ preferredHandle: null, email: null, displayName: 'أحمد علي', uid: 'DiscordUid99' }),
+    'user_discordu'
+  );
+  assert.equal(validateOAuthProviderId('oidc.discord').valid, true);
+  assert.equal(validateOAuthProviderId('  oidc.my-discord_1 ').normalized, 'oidc.my-discord_1');
+  assert.equal(validateOAuthProviderId('bad id!').valid, false);
 });

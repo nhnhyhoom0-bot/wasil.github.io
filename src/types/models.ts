@@ -1,4 +1,4 @@
-export type NavTab = 'chats' | 'statuses' | 'groups' | 'communities';
+export type NavTab = 'chats' | 'calls' | 'statuses' | 'groups' | 'communities';
 
 export interface UserProfile {
   uid: string;
@@ -62,7 +62,7 @@ export interface ChatMessage {
   senderName: string;
   senderUsername: string;
   senderAvatarUrl: string;
-  type: 'text' | 'image' | 'status_reply';
+  type: 'text' | 'image' | 'audio' | 'status_reply';
   text: string;
   mediaUrl: string;
   replyToId: string;
@@ -133,4 +133,32 @@ export interface StatusView {
   viewerName: string;
   viewerUsername: string;
   viewedAt: unknown;
+}
+
+export type CallType = 'audio' | 'video';
+export type CallStatus = 'ringing' | 'answered' | 'ended' | 'rejected' | 'missed';
+
+export interface CallSession {
+  id: string;
+  chatId: string;
+  type: CallType;
+  status: CallStatus;
+  callerId: string;
+  callerName: string;
+  callerAvatarUrl: string;
+  calleeId: string;
+  calleeName: string;
+  calleeAvatarUrl: string;
+  participantIds: string[];
+  offer: string;
+  answer: string;
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+export interface CallCandidate {
+  id: string;
+  senderId: string;
+  candidate: string;
+  createdAt: unknown;
 }

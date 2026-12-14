@@ -98,9 +98,9 @@
         "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
         "senderUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
         "senderAvatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
-        "type": { "type": "string", "enum": ["text", "image", "status_reply"] },
+        "type": { "type": "string", "enum": ["text", "image", "audio", "status_reply"] },
         "text": { "type": "string", "minLength": 0, "maxLength": 2000 },
-        "mediaUrl": { "type": "string", "minLength": 0, "maxLength": 300000 },
+        "mediaUrl": { "type": "string", "minLength": 0, "maxLength": 500000 },
         "replyToId": { "type": "string", "minLength": 0, "maxLength": 128 },
         "replyToText": { "type": "string", "minLength": 0, "maxLength": 200 },
         "replyToSenderName": { "type": "string", "minLength": 0, "maxLength": 60 },
@@ -201,6 +201,41 @@
         "viewedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["viewerId", "viewerName", "viewerUsername", "viewedAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "WebRTC audio or video call signaling session between two participants.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["audio", "video"] },
+        "status": { "type": "string", "enum": ["ringing", "answered", "ended", "rejected", "missed"] },
+        "callerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "callerName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "callerAvatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "calleeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "calleeName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "calleeAvatarUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "participantIds": { "type": "array" },
+        "offer": { "type": "string", "minLength": 0, "maxLength": 25000 },
+        "answer": { "type": "string", "minLength": 0, "maxLength": 25000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "chatId", "type", "status", "callerId", "callerName", "callerAvatarUrl", "calleeId", "calleeName", "calleeAvatarUrl", "participantIds", "offer", "answer", "createdAt", "updatedAt"]
+    },
+    "CallCandidate": {
+      "title": "CallCandidate",
+      "description": "WebRTC ICE candidate exchanged inside a call session.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "candidate": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "senderId", "candidate", "createdAt"]
     }
   },
   "firestore": {
@@ -251,6 +286,14 @@
     "/statuses/{statusId}/views/{viewerId}": {
       "schema": { "$ref": "#/entities/StatusView" },
       "description": "View receipts on a status story."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "Voice and video call signaling sessions."
+    },
+    "/calls/{callId}/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/CallCandidate" },
+      "description": "WebRTC ICE candidates for a call session."
     }
   }
 }

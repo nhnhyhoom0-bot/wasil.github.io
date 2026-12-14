@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Bell,
+  Bookmark,
   Camera,
   Check,
   Fingerprint,
+  HardDrive,
   ImagePlus,
   Lock,
   LogOut,
@@ -10,6 +13,8 @@ import {
   Moon,
   ShieldCheck,
   Sun,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { BANNER_COLORS, PRESET_BANNERS } from '../constants/banners';
@@ -32,6 +37,13 @@ import {
   type AutoLockMinutes,
   type BiometricLockConfig,
 } from '../utils/biometricLock';
+import {
+  getBrowserNotificationStatus,
+  playNotificationChime,
+  requestBrowserNotificationPermission,
+  type BrowserNotificationState,
+  type NotificationAndSavePrefs,
+} from '../utils/notificationsAndBackup';
 import { compressImageFile } from '../utils/imageUtils';
 import { VALIDATION_LIMITS } from '../utils/validation';
 import { Avatar } from './Avatar';
@@ -40,6 +52,10 @@ interface ProfileModalProps {
   profile: UserProfile;
   isDark: boolean;
   biometricConfig: BiometricLockConfig | null;
+  notifPrefs: NotificationAndSavePrefs;
+  onUpdateNotifPrefs: (
+    updater: (prev: NotificationAndSavePrefs) => NotificationAndSavePrefs
+  ) => void;
   onBiometricConfigChange: (config: BiometricLockConfig | null) => void;
   onLockNow: () => void;
   onToggleTheme: () => void;
@@ -50,6 +66,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   profile,
   isDark,
   biometricConfig,
+  notifPrefs,
+  onUpdateNotifPrefs,
   onBiometricConfigChange,
   onLockNow,
   onToggleTheme,
@@ -73,11 +91,31 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [biometricBusy, setBiometricBusy] = useState(false);
   const [biometricNotice, setBiometricNotice] = useState('');
   const [biometricError, setBiometricError] = useState('');
+  const [browserNotifStatus, setBrowserNotifStatus] = useState<BrowserNotificationState>(() =>
+    getBrowserNotificationStatus()
+  );
 
   useEffect(() => {
     void fetchPrivateEmail(profile.uid).then(setPrivateEmail);
     void isPlatformBiometricAvailable().then(setBiometricSupported);
   }, [profile.uid]);
+
+  const handleEnableBrowserNotifications = async () => {
+    const status = await requestBrowserNotificationPermission();
+    setBrowserNotifStatus(status);
+    if (status === 'granted') {
+      onUpdateNotifPrefs((prev) => ({
+        ...prev,
+        alertsEnabled: true,
+        browserNotificationsEnabled: true,
+      }));
+    } else if (status === 'denied') {
+      onUpdateNotifPrefs((prev) => ({
+        ...prev,
+        browserNotificationsEnabled: false,
+      }));
+    }
+  };
 
   const handleEnableFingerprintLock = async () => {
     setBiometricError('');
@@ -622,6 +660,137 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Notifications & Chat Saving Section */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#202C33] border border-slate-200 dark:border-slate-700 space-y-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Bell className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    الإشعارات وحفظ المحادثات
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    تنبيهات فورية للرسائل الجديدة مع حفظ تلقائي سحابي ومحلي للمحادثات.
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`text-xs font-semibold px-2.5 py-1 rounded-lg shrink-0 ${
+                  notifPrefs.alertsEnabled
+                    ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
+                    : 'bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {notifPrefs.alertsEnabled ? 'مفعّلة' : 'موقفة'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateNotifPrefs((prev) => ({ ...prev, alertsEnabled: !prev.alertsEnabled }))
+                }
+                className={`h-10 px-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition-colors ${
+                  notifPrefs.alertsEnabled
+                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111B21] text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Bell className="w-4 h-4" />
+                  <span>تنبيهات الرسائل الجديدة</span>
+                </span>
+                <span>{notifPrefs.alertsEnabled ? 'مفعّل' : 'متوقف'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const nextSound = !notifPrefs.soundEnabled;
+                  onUpdateNotifPrefs((prev) => ({ ...prev, soundEnabled: nextSound }));
+                  if (nextSound) playNotificationChime();
+                }}
+                className={`h-10 px-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition-colors ${
+                  notifPrefs.soundEnabled
+                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111B21] text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {notifPrefs.soundEnabled ? (
+                    <Volume2 className="w-4 h-4" />
+                  ) : (
+                    <VolumeX className="w-4 h-4" />
+                  )}
+                  <span>نغمة الإشعارات</span>
+                </span>
+                <span>{notifPrefs.soundEnabled ? 'مفعّل' : 'صامت'}</span>
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="text-xs text-slate-600 dark:text-slate-300">
+                إشعارات المتصفح:{' '}
+                <span className="font-semibold">
+                  {browserNotifStatus === 'granted' && notifPrefs.browserNotificationsEnabled
+                    ? 'مفعّلة'
+                    : browserNotifStatus === 'denied'
+                      ? 'محظورة من المتصفح'
+                      : browserNotifStatus === 'unsupported'
+                        ? 'غير مدعومة هنا'
+                        : 'تحتاج إذن'}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {browserNotifStatus === 'granted' ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateNotifPrefs((prev) => ({
+                        ...prev,
+                        browserNotificationsEnabled: !prev.browserNotificationsEnabled,
+                      }))
+                    }
+                    className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111B21] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                  >
+                    {notifPrefs.browserNotificationsEnabled
+                      ? 'إيقاف إشعارات المتصفح'
+                      : 'تفعيل إشعارات المتصفح'}
+                  </button>
+                ) : (
+                  browserNotifStatus !== 'unsupported' &&
+                  browserNotifStatus !== 'denied' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleEnableBrowserNotifications()}
+                      className="h-9 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+                    >
+                      السماح بإشعارات المتصفح
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5">
+                <HardDrive className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                <span>الحفظ التلقائي مفعّل (سحابي + محلي)</span>
+              </span>
+              <span className="inline-flex items-center gap-2 font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                <Bookmark className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>
+                  {notifPrefs.savedChatIds.length} محادثة محفوظة · {notifPrefs.starredMessages.length}{' '}
+                  رسالة
+                </span>
+              </span>
+            </div>
           </div>
 
           {error && (

@@ -13,6 +13,7 @@ export const VALIDATION_LIMITS = {
   STATUS_TEXT_MAX: 100,
   AVATAR_URL_MAX: 200000,
   BANNER_URL_MAX: 300000,
+  MEDIA_URL_MAX: 500000,
   BANNER_COLOR_MAX: 32,
   CHAT_NAME_MAX: 80,
   CHAT_DESC_MAX: 300,
@@ -254,7 +255,54 @@ export function getInitials(name: string): string {
   return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`;
 }
 
-export function mapFirebaseAuthError(error: unknown): string {
+export function deriveOAuthUsernameBase(params: {
+  preferredHandle?: string | null;
+  email?: string | null;
+  displayName?: string | null;
+  uid?: string;
+}): string {
+  const rawCandidates = [
+    params.preferredHandle || '',
+    params.email ? params.email.split('@')[0] : '',
+    params.displayName || '',
+  ];
+
+  for (const raw of rawCandidates) {
+    const clean = raw
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 14);
+    if (clean.length >= VALIDATION_LIMITS.USERNAME_MIN && /[a-z0-9]/.test(clean)) {
+      return clean;
+    }
+  }
+
+  const uidPart = (params.uid || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 8);
+  return `user_${uidPart || 'wasil'}`;
+}
+
+export function validateOAuthProviderId(raw: string): { valid: boolean; normalized: string; error?: string } {
+  const normalized = raw.trim();
+  if (!normalized || normalized.length < 3 || normalized.length > 64 || !/^[a-zA-Z0-9._-]+$/.test(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      error: 'يرجى إدخال معرف مزود صالح مثل oidc.discord',
+    };
+  }
+  return { valid: true, normalized };
+}
+
+export function mapFirebaseAuthError(
+  error: unknown,
+  context: 'email' | 'google' | 'discord' = 'email'
+): string {
   const code =
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code: string }).code)
@@ -263,6 +311,9 @@ export function mapFirebaseAuthError(error: unknown): string {
 
   if (code.includes('email-already-in-use') || msg.includes('email-already-in-use')) {
     return 'هذا البريد الإلكتروني مستخدم بالفعل بحساب آخر. يرجى تسجيل الدخول أو استخدام بريد آخر.';
+  }
+  if (code.includes('account-exists-with-different-credential') || msg.includes('account-exists-with-different-credential')) {
+    return 'يوجد حساب مسجل مسبقاً بنفس البريد الإلكتروني بطريقة دخول مختلفة. يرجى تسجيل الدخول بالطريقة التي أنشأت بها الحساب أولاً.';
   }
   if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) {
     return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
@@ -273,13 +324,29 @@ export function mapFirebaseAuthError(error: unknown): string {
   if (code.includes('invalid-email') || code.includes('missing-email')) {
     return 'صيغة البريد الإلكتروني غير صحيحة.';
   }
-  if (code.includes('operation-not-allowed')) {
+  if (code.includes('unauthorized-domain') || msg.includes('unauthorized-domain')) {
+    return 'هذا النطاق غير مضاف في النطاقات المصرح بها (Authorized domains) داخل إعدادات Authentication في Firebase Console.';
+  }
+  if (
+    code.includes('invalid-oauth-provider') ||
+    code.includes('operation-not-allowed') ||
+    msg.includes('operation-not-allowed')
+  ) {
+    if (context === 'discord') {
+      return 'مزود تسجيل دخول Discord غير مفعّل أو معرف المزود غير مطابق في Firebase Console (Authentication -> Sign-in method). تأكد من مطابقة معرف المزود (مثل oidc.discord) وإضافة نطاق الموقع في Authorized domains.';
+    }
+    if (context === 'google') {
+      return 'تسجيل الدخول بحساب Google غير مفعّل حالياً في Firebase Console.';
+    }
     return 'تسجيل الدخول بالبريد وكلمة المرور غير مفعّل بعد في Firebase Console (Authentication -> Sign-in method -> Email/Password). يرجى تفعيله أو المتابعة بحساب Google.';
   }
   if (code.includes('too-many-requests')) {
     return 'تمت محاولات كثيرة مؤقتاً. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.';
   }
-  if (code.includes('popup-closed-by-user')) {
+  if (code.includes('popup-blocked')) {
+    return 'قام المتصفح بحظر نافذة تسجيل الدخول المنبثقة. يرجى السماح بالنوافذ المنبثقة ثم المحاولة مجدداً.';
+  }
+  if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) {
     return 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.';
   }
   if (code.includes('network-request-failed')) {
